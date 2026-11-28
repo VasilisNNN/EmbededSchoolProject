@@ -10,9 +10,9 @@
 #include "Config.h"
 
 static const pid_config_t pid_config = {
-    .kp = 5.0f,
-    .ki = 7.0f,
-    .kd = 30.0f,
+    .kp = PID_KP,
+    .ki = PID_KI,
+    .kd = PID_KD,
     .output_min = -100.0f,
     .output_max = 100.0f,
     .integral_min = -500.0f,
