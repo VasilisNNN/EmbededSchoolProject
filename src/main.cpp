@@ -59,13 +59,20 @@ extern "C" void app_main()
             .inverted = false,
         },
     };
+    drv8833_init(&motor, &motor_config);
 
     encoder_ctx_t encoder = {};
- 
+    encoder_init(&encoder,
+                 ENCODER_A,
+                 ENCODER_B,
+                 GPIO_NUM_NC,
+                 ENCODER_GLITCH_FILTER_NS);
+
     gpio_set_direction(BOOT_BUTTON, GPIO_MODE_INPUT);
     gpio_set_pull_mode(BOOT_BUTTON, GPIO_PULLUP_ONLY);
 
     pid_controller_t pid = {};
+    pid_init(&pid, &pid_config);
 
     int32_t initial_count = 0;
     encoder_read(&encoder, &initial_count);
@@ -90,7 +97,9 @@ extern "C" void app_main()
             vTaskDelay(pdMS_TO_TICKS(50));
 
             if (gpio_get_level(BOOT_BUTTON) == 0) {
+                
                 setpoint_deg += SETPOINT_STEP_DEG;
+                if(setpoint_deg >360) setpoint_deg = 0;
                 pid_reset(&pid);
                 printf("Target: %.1f deg\n", setpoint_deg);
             }
