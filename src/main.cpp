@@ -2,6 +2,8 @@
 #include <stdio.h>
 
 #include "driver/gpio.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "drv8833.h"
@@ -18,6 +20,45 @@ static const pid_config_t pid_config = {
     .integral_min = -500.0f,
     .integral_max = 500.0f,
 };
+
+static adc_oneshot_unit_handle_t potentiometer_adc_handle;
+static adc_channel_t potentiometer_adc_channel;
+
+static void potentiometer_init()
+{
+    adc_unit_t adc_unit;
+    ESP_ERROR_CHECK(adc_oneshot_io_to_channel(
+        POTENTIOMETER_GPIO, &adc_unit, &potentiometer_adc_channel));
+
+    adc_oneshot_unit_init_cfg_t adc_init_config = {};
+    adc_init_config.unit_id = adc_unit;
+    adc_init_config.ulp_mode = ADC_ULP_MODE_DISABLE;
+    ESP_ERROR_CHECK(
+        adc_oneshot_new_unit(&adc_init_config, &potentiometer_adc_handle));
+
+    const adc_oneshot_chan_cfg_t channel_config = {
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_12,
+    };
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(
+        potentiometer_adc_handle, potentiometer_adc_channel, &channel_config));
+}
+
+static float potentiometer_read_setpoint_deg()
+{
+    int raw = 0;
+    ESP_ERROR_CHECK(adc_oneshot_read(
+        potentiometer_adc_handle, potentiometer_adc_channel, &raw));
+
+    if (raw < 0) {
+        raw = 0;
+    } else if (raw > (int)POTENTIOMETER_ADC_MAX_RAW) {
+        raw = (int)POTENTIOMETER_ADC_MAX_RAW;
+    }
+
+    return ((float)raw / POTENTIOMETER_ADC_MAX_RAW) *
+           POTENTIOMETER_MAX_ANGLE_DEG;
+}
 
 float motor_pwm(float pid_output)
 {
@@ -68,8 +109,7 @@ extern "C" void app_main()
                  GPIO_NUM_NC,
                  ENCODER_GLITCH_FILTER_NS);
 
-    gpio_set_direction(BOOT_BUTTON, GPIO_MODE_INPUT);
-    gpio_set_pull_mode(BOOT_BUTTON, GPIO_PULLUP_ONLY);
+    potentiometer_init();
 
     pid_controller_t pid = {};
     pid_init(&pid, &pid_config);
@@ -77,10 +117,8 @@ extern "C" void app_main()
     int32_t initial_count = 0;
     encoder_read(&encoder, &initial_count);
 
-    float setpoint_deg = 0.0f;
-    bool button_was_pressed = false;
-
-    printf("Press BOOT0 to add 90 degrees\n");
+    printf("Set the target angle with the potentiometer (0-%.0f degrees)\n",
+           POTENTIOMETER_MAX_ANGLE_DEG);
 
     while (1) {
         int32_t encoder_count = 0;
@@ -90,26 +128,7 @@ extern "C" void app_main()
             ((encoder_count - initial_count) * 360.0f /
              ENCODER_COUNTS_PER_REVOLUTION) *
             ENCODER_DIRECTION;
-
-        bool button_pressed = gpio_get_level(BOOT_BUTTON) == 0;
-
-        if (button_pressed && !button_was_pressed) {
-            vTaskDelay(pdMS_TO_TICKS(50));
-
-            if (gpio_get_level(BOOT_BUTTON) == 0) {
-                
-                setpoint_deg += SETPOINT_STEP_DEG;
-                if(setpoint_deg >360) setpoint_deg = 0;
-                pid_reset(&pid);
-                printf("Target: %.1f deg\n", setpoint_deg);
-            }
-
-            button_was_pressed = true;
-        }
-
-        if (!button_pressed) {
-            button_was_pressed = false;
-        }
+        const float setpoint_deg = potentiometer_read_setpoint_deg();
 
         int8_t pid_output = 0;
         pid_compute(&pid,
