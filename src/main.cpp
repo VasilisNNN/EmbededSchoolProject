@@ -46,17 +46,31 @@ static void potentiometer_init()
 
 static float potentiometer_read_setpoint_deg()
 {
-    int raw = 0;
-    ESP_ERROR_CHECK(adc_oneshot_read(
-        potentiometer_adc_handle, potentiometer_adc_channel, &raw));
-
-    if (raw < 0) {
-        raw = 0;
-    } else if (raw > (int)POTENTIOMETER_ADC_MAX_RAW) {
-        raw = (int)POTENTIOMETER_ADC_MAX_RAW;
+    int raw_sum = 0;
+    for (int i = 0; i < 8; ++i) {
+        int sample = 0;
+        ESP_ERROR_CHECK(adc_oneshot_read(
+            potentiometer_adc_handle, potentiometer_adc_channel, &sample));
+        raw_sum += sample;
     }
 
-    return ((float)raw / POTENTIOMETER_ADC_MAX_RAW) *
+    const float raw_average = (float)raw_sum / 8.0f;
+    static bool filter_initialized = false;
+    static float filtered_raw = 0.0f;
+    if (!filter_initialized) {
+        filtered_raw = raw_average;
+        filter_initialized = true;
+    } else {
+        filtered_raw += 0.25f * (raw_average - filtered_raw);
+    }
+
+    if (filtered_raw < 0.0f) {
+        filtered_raw = 0.0f;
+    } else if (filtered_raw > POTENTIOMETER_ADC_MAX_RAW) {
+        filtered_raw = POTENTIOMETER_ADC_MAX_RAW;
+    }
+
+    return (filtered_raw / POTENTIOMETER_ADC_MAX_RAW) *
            POTENTIOMETER_MAX_ANGLE_DEG;
 }
 
@@ -129,6 +143,8 @@ extern "C" void app_main()
              ENCODER_COUNTS_PER_REVOLUTION) *
             ENCODER_DIRECTION;
         const float setpoint_deg = potentiometer_read_setpoint_deg();
+
+
 
         int8_t pid_output = 0;
         pid_compute(&pid,
