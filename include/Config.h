@@ -18,6 +18,6 @@
 //Speed/strength of reaction
 #define PID_KP 0.3f
 //Correction. Fixes the remaining angle error.
-#define PID_KI 0.0f
+#define PID_KI 0.01f
 //Braking. Slows the motor's reaction to prevent overshooting.
-#define PID_KD 0.001f
+#define PID_KD 0.01f
