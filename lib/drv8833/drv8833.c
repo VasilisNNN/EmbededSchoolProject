@@ -100,3 +100,27 @@ esp_err_t drv8833_set_speed(drv8833_t *motor, int16_t speed_percent) {
     }
     return err;
 }
+
+// Активно гальмує двигун замість вибігу з обома входами на низькому рівні.
+esp_err_t drv8833_brake(drv8833_t *motor) {
+    if (motor == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!motor->initialized) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_err_t err = pwm_set_percent(&motor->in1_pwm, 100);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = pwm_set_percent(&motor->in2_pwm, 100);
+    if (err != ESP_OK) {
+        pwm_set_percent(&motor->in1_pwm, 0);
+        return err;
+    }
+
+    motor->speed_percent = 0;
+    return ESP_OK;
+}

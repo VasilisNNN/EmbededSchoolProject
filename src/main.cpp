@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "esp_err.h"
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -118,22 +119,29 @@ extern "C" void app_main()
                     CONTROL_PERIOD_MS,
                     &pid_output);
 
-        if (fabsf(setpoint_deg - angle_deg) <= ANGLE_TOLERANCE_DEG) {
+        const bool at_target =
+            fabsf(setpoint_deg - angle_deg) <= ANGLE_TOLERANCE_DEG;
+        if (at_target) {
             pid_output = 0;
             pid_reset(&pid);
         }
 
         int16_t pwm = (int16_t)lroundf(motor_pwm(pid_output));
-        drv8833_set_speed(&motor, pwm);
+        if (at_target) {
+            ESP_ERROR_CHECK(drv8833_brake(&motor));
+        } else {
+            drv8833_set_speed(&motor, pwm);
+        }
 
         static int32_t log_counter = 0;
         log_counter += CONTROL_PERIOD_MS;
         if (log_counter >= LOG_PERIOD_MS) {
             log_counter = 0;
-            printf("Angle: %.1f deg, target: %.1f deg, PWM: %d%%\n",
+            printf("Angle: %.1f deg, target: %.1f deg, PWM: %d%%, brake: %s\n",
                    angle_deg,
                    setpoint_deg,
-                   pwm);
+                   pwm,
+                   at_target ? "on" : "off");
         }
 
         vTaskDelay(pdMS_TO_TICKS(CONTROL_PERIOD_MS));

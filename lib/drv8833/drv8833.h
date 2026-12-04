@@ -35,6 +35,9 @@ esp_err_t drv8833_deinit(drv8833_t *motor);
 // додатне значення — напрямок IN1, від'ємне — IN2, нуль — вибіг (IN1=IN2=0).
 esp_err_t drv8833_set_speed(drv8833_t *motor, int16_t speed_percent);
 
+// Гальмує двигун, встановлюючи обидва входи драйвера у високий рівень.
+esp_err_t drv8833_brake(drv8833_t *motor);
+
 #ifdef __cplusplus
 }
 #endif
