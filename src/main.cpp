@@ -91,6 +91,17 @@ float motor_pwm(float pid_output)
     return pwm;
 }
 
+static float nearest_setpoint_deg(float setpoint_deg, float angle_deg)
+{
+    float error = fmodf(setpoint_deg - angle_deg, 360.0f);
+    if (error > 180.0f) {
+        error -= 360.0f;
+    } else if (error < -180.0f) {
+        error += 360.0f;
+    }
+    return angle_deg + error;
+}
+
 extern "C" void app_main()
 {
     drv8833_t motor = {};
@@ -142,9 +153,8 @@ extern "C" void app_main()
             ((encoder_count - initial_count) * 360.0f /
              ENCODER_COUNTS_PER_REVOLUTION) *
             ENCODER_DIRECTION;
-        const float setpoint_deg = potentiometer_read_setpoint_deg();
-
-
+        const float setpoint_deg =
+            nearest_setpoint_deg(potentiometer_read_setpoint_deg(), angle_deg);
 
         int8_t pid_output = 0;
         pid_compute(&pid,

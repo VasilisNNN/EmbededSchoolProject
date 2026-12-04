@@ -13,9 +13,9 @@
 #define PWM_FREQUENCY_HZ 2000
 #define CONTROL_PERIOD_MS 5
 #define LOG_PERIOD_MS 300
-#define ANGLE_TOLERANCE_DEG 1
+#define ANGLE_TOLERANCE_DEG 5
 #define MIN_MOVING_PWM_PERCENT 50
 
-#define PID_KP 1.0f
-#define PID_KI 0.01f
-#define PID_KD 0.1f
+#define PID_KP 3.0f
+#define PID_KI 0.001f
+#define PID_KD 0.01f
