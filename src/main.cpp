@@ -3,10 +3,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "Config.h"
 
-#define LED1 GPIO_NUM_16
-#define LED2 GPIO_NUM_17
-#define LED3 GPIO_NUM_18
 
 void led1_task(void *pvParameters)
 {
